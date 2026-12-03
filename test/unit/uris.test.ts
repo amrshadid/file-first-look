@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 
 import { canonicalPath, relPathOf } from '../../src/adapters/uris';
 
-const posixFolder = { uri: { fsPath: '/work/repo' } } as Parameters<typeof relPathOf>[0];
-const winFolder = { uri: { fsPath: 'C:\\work\\repo' } } as Parameters<typeof relPathOf>[0];
+const posixFolder = { uri: { fsPath: '/work/repo' } };
+const winFolder = { uri: { fsPath: 'C:\\work\\repo' } };
 const file = (fsPath: string): { scheme: string; fsPath: string } => ({ scheme: 'file', fsPath });
 
 describe('relPathOf', () => {
