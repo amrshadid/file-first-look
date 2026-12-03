@@ -31,7 +31,8 @@ earlier, simpler question:
 1. **Start tracking.** Every file that already exists counts as seen, so the list
    starts empty, even in a project with thousands of files.
 2. **Keep working.** Files created afterwards appear in the **Unopened Files** view
-   in the Explorer sidebar. That includes files written by tools outside VS Code.
+   in the Explorer sidebar, and get a `●` badge in the Explorer and on editor tabs.
+   That includes files written by tools outside VS Code.
 3. **Just look.** Open a file any way you like (the list, the Explorer, Quick Open) and
    it leaves the list. No checkbox, no extra click.
 
@@ -69,6 +70,7 @@ More in [docs/design-principles.md](docs/design-principles.md).
 | `fileFirstLook.exclude`          | common folders | Globs that are never listed (dependencies, build output, caches…). Changing it never marks existing files as new. |
 | `fileFirstLook.respectGitIgnore` | `true`         | Never list files ignored by git. Uses `git ls-files`, which is also the fastest way to scan large repositories.   |
 | `fileFirstLook.minimumViewTime`  | `1000`         | Milliseconds a file must stay in view before it counts as opened. `0` counts immediately.                         |
+| `fileFirstLook.explorerBadges`   | `true`         | Show a `●` badge next to unopened files in the Explorer and on editor tabs.                                       |
 
 ## Commands
 

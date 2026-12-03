@@ -76,6 +76,26 @@ suite('File First Look', () => {
       assert.equal(isPending('scratch/open-me.ts'), false);
     });
 
+    test('badges an unopened file in the Explorer until it is opened', async () => {
+      await writeExternally('scratch/badge.ts');
+      await waitFor(() => isPending('scratch/badge.ts'), 'file listed');
+      assert.equal(api.badgeFor('scratch/badge.ts'), '●');
+      assert.equal(api.badgeFor('src/existing.ts'), undefined);
+
+      const config = vscode.workspace.getConfiguration('fileFirstLook');
+      await config.update('explorerBadges', false, vscode.ConfigurationTarget.Workspace);
+      try {
+        await waitFor(() => api.badgeFor('scratch/badge.ts') === undefined, 'badge hidden');
+      } finally {
+        await config.update('explorerBadges', undefined, vscode.ConfigurationTarget.Workspace);
+      }
+      await waitFor(() => api.badgeFor('scratch/badge.ts') === '●', 'badge back');
+
+      await openInEditor('scratch/badge.ts');
+      await waitFor(() => isOpened('scratch/badge.ts'), 'file marked opened');
+      assert.equal(api.badgeFor('scratch/badge.ts'), undefined);
+    });
+
     test('does not list a file that was opened before its watcher event arrived', async () => {
       await writeExternally('scratch/fast.ts');
       await openInEditor('scratch/fast.ts');

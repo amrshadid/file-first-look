@@ -5,6 +5,7 @@ export interface Settings {
   readonly exclude: readonly string[];
   readonly respectGitIgnore: boolean;
   readonly minimumViewTime: number;
+  readonly explorerBadges: boolean;
 }
 
 export const SECTION = 'fileFirstLook';
@@ -15,12 +16,14 @@ export function readSettings(folder: vscode.WorkspaceFolder): Settings {
   const exclude = config.get<unknown>('exclude');
   const minimumViewTime = config.get<unknown>('minimumViewTime');
   const respectGitIgnore = config.get<unknown>('respectGitIgnore');
+  const explorerBadges = config.get<unknown>('explorerBadges');
 
   return {
     exclude: Array.isArray(exclude)
       ? exclude.filter((g): g is string => typeof g === 'string')
       : [],
     respectGitIgnore: respectGitIgnore !== false,
+    explorerBadges: explorerBadges !== false,
     minimumViewTime:
       typeof minimumViewTime === 'number' && Number.isFinite(minimumViewTime)
         ? Math.min(Math.max(0, minimumViewTime), 10_000)

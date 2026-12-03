@@ -207,6 +207,11 @@
           "markdownDescription": "Never list files ignored by git (`.gitignore`, `.git/info/exclude` and your global excludes). Uses `git ls-files`, which is also the fastest way to scan large repositories. Has no effect outside a git repository.",
           "scope": "resource"
         },
+        "fileFirstLook.explorerBadges": {
+          "type": "boolean",
+          "default": true,
+          "markdownDescription": "Show a `●` badge next to unopened files in the Explorer and on editor tabs."
+        },
         "fileFirstLook.minimumViewTime": {
           "type": "integer",
           "default": 1000,

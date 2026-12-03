@@ -1,4 +1,5 @@
 /** Public surface of the pure core. Adapters import from here only. */
+export { changedPaths } from './delta';
 export { ALWAYS_EXCLUDED, createPathFilter, type PathFilter } from './pathFilter';
 export { ancestorsOf, isSameOrDescendant, rebase, toRelPath, type RelPath } from './paths';
 export { serializeScope, startupAction, type Scope, type StartupAction } from './scope';

@@ -15,6 +15,7 @@ import {
   type TrackingState,
 } from './core';
 import { readSettings, SECTION } from './adapters/configuration';
+import { ExplorerMark } from './adapters/explorerMark';
 import { FileWatcher } from './adapters/fileWatcher';
 import { GitIgnore } from './adapters/gitIgnore';
 import { StateStore } from './adapters/stateStore';
@@ -34,6 +35,8 @@ export interface TestApi {
   readonly stop: () => Promise<void>;
   /** Headless test windows may never be OS-focused; this lets visits count anyway. */
   readonly setIgnoreWindowFocus: (ignore: boolean) => void;
+  /** The Explorer badge for a path, as VS Code would receive it. */
+  readonly badgeFor: (path: string) => string | undefined;
 }
 
 let store: StateStore | undefined;
@@ -153,8 +156,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
   };
   context.subscriptions.push({ dispose: () => watcher?.dispose() });
 
+  const mark = new ExplorerMark(folder, settings.explorerBadges);
+  context.subscriptions.push(mark);
+
   const render = (state: TrackingState): void => {
     view.update(state);
+    mark.update(state);
     syncWatcher(state);
     void setContext('fileFirstLook.tracking', state.tracking);
   };
@@ -208,6 +215,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
         log.info('Exclusion settings changed: rescanning scope.');
         rescope();
       }
+      mark.setEnabled(settings.explorerBadges);
       visits.evaluate();
     }),
   );
@@ -283,6 +291,7 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       ignoreWindowFocus = ignore;
       visits.evaluate();
     },
+    badgeFor: (path) => mark.provideFileDecoration(vscode.Uri.joinPath(folder.uri, path))?.badge,
   };
   // Only the test runner gets the hooks; for users they would be a hidden API.
   return context.extensionMode === vscode.ExtensionMode.Test ? api : undefined;
