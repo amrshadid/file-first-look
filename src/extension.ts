@@ -6,9 +6,12 @@ import * as vscode from 'vscode';
 
 import {
   createPathFilter,
+  serializeScope,
+  startupAction,
   Tracker,
   type PathFilter,
   type RelPath,
+  type Scope,
   type TrackingState,
 } from './core';
 import { readSettings, SECTION } from './adapters/configuration';
@@ -107,13 +110,24 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     tracker.dispatch(event).catch(reportError);
   };
 
-  // The scope a baseline was taken with. If it changes (settings, trust, git
-  // ignore on/off), rescans must use "scope changed" semantics.
-  const currentScope = (): string =>
-    JSON.stringify({ exclude: settings.exclude, git: getGit() !== undefined });
-  const rememberScope = (): Promise<void> => store?.writeScope(currentScope()) ?? Promise.resolve();
+  // The scope a baseline was taken with. If the settings change, rescans must
+  // use "scope changed" semantics (see `startupAction` in core).
+  const currentScope = (): Scope => ({
+    exclude: settings.exclude,
+    respectGitIgnore: settings.respectGitIgnore,
+    git: getGit() !== undefined,
+  });
+  const rememberScope = (): Promise<void> =>
+    store?.writeScope(serializeScope(currentScope())) ?? Promise.resolve();
+  // True while the startup catch-up waits for git (see the end of `activate`).
+  let catchUpDeferred = false;
   const rescope = (): void => {
+    catchUpDeferred = false;
     tracker.rescope().then(rememberScope).catch(reportError);
+  };
+  const reconcile = (): Promise<void> => {
+    catchUpDeferred = false;
+    return tracker.reconcile().then(rememberScope);
   };
 
   // --- Adapters -----------------------------------------------------------------
@@ -167,8 +181,15 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       for (const { oldUri, newUri } of event.files) {
         const from = relPathOf(folder, oldUri);
         const to = relPathOf(folder, newUri);
-        if (from !== undefined && to !== undefined) {
+        if (from === undefined) {
+          continue;
+        }
+        if (to !== undefined && filter.isIncluded(to)) {
           dispatch({ type: 'renamed', from, to });
+        } else {
+          // Moved out of the folder or onto an excluded path: a row there could
+          // never clear, because visits to excluded paths are ignored.
+          dispatch({ type: 'deleted', paths: [from] });
         }
       }
     }),
@@ -193,8 +214,12 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
 
   context.subscriptions.push(
     vscode.workspace.onDidGrantWorkspaceTrust(() => {
-      // Now that git may run, newly ignored files drop out and nothing floods in.
-      detectGit().then(rescope, reportError);
+      // Now that git may run, the scan only gets stricter: a reconcile drops
+      // rows for ignored files and still lists files added while VS Code was
+      // closed (a rescope would hide those).
+      detectGit()
+        .then(() => (tracker.state.tracking ? reconcile() : undefined))
+        .catch(reportError);
     }),
   );
 
@@ -203,20 +228,54 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
     // so files created while a large repository is being scanned aren't missed.
     beforeStart: ensureWatcher,
     afterStart: rememberScope,
+    onStartFailed: (error) => {
+      reportError(error);
+      syncWatcher(tracker.state); // Don't leave a watcher running for nothing.
+      void vscode.window
+        .showErrorMessage('File First Look could not start tracking.', 'Show Log')
+        .then((choice) => {
+          if (choice !== undefined) {
+            log.show();
+          }
+        });
+    },
+    refresh: async () => {
+      if (catchUpDeferred) {
+        await detectGit();
+        if (getGit() === undefined) {
+          // Asked for explicitly, so accept the looser scope. A reconcile
+          // would list every file .gitignore used to hide.
+          log.info('Git is still unavailable: rescanning without .gitignore rules.');
+          catchUpDeferred = false;
+          await tracker.rescope().then(rememberScope);
+          return;
+        }
+      }
+      await reconcile();
+    },
   });
 
-  // Catch files added while VS Code was closed. If the scope changed meanwhile
-  // (settings edited, Settings Sync, trust), rescan without marking old files new.
+  // Catch files added while VS Code was closed.
   if (tracker.state.tracking) {
-    if ((await store.readScope()) === currentScope()) {
-      tracker.reconcile().catch(reportError);
-    } else {
-      log.info('Scope changed since last session: rescanning scope.');
-      rescope();
+    switch (startupAction(await store.readScope(), currentScope())) {
+      case 'reconcile':
+        reconcile().catch(reportError);
+        break;
+      case 'rescope':
+        log.info('Exclusion settings changed since last session: rescanning scope.');
+        rescope();
+        break;
+      case 'defer':
+        catchUpDeferred = true;
+        log.info(
+          '.gitignore rules applied last session but cannot be applied now (untrusted workspace or git unavailable). ' +
+            'Files added while VS Code was closed will be listed once they can.',
+        );
+        break;
     }
   }
 
-  return {
+  const api: TestApi = {
     state: () => tracker.state,
     idle: () => tracker.idle(),
     stop: () => tracker.stop(),
@@ -225,6 +284,8 @@ export async function activate(context: vscode.ExtensionContext): Promise<TestAp
       visits.evaluate();
     },
   };
+  // Only the test runner gets the hooks; for users they would be a hidden API.
+  return context.extensionMode === vscode.ExtensionMode.Test ? api : undefined;
 }
 
 export async function deactivate(): Promise<void> {
@@ -232,9 +293,11 @@ export async function deactivate(): Promise<void> {
   await store?.flush();
 }
 
-interface StartHooks {
+interface CommandHooks {
   readonly beforeStart: () => void;
   readonly afterStart: () => Promise<void>;
+  readonly onStartFailed: (error: unknown) => void;
+  readonly refresh: () => Promise<void>;
 }
 
 function registerCommands(
@@ -242,7 +305,7 @@ function registerCommands(
   folder: vscode.WorkspaceFolder,
   tracker: Tracker,
   reportError: (error: unknown) => void,
-  hooks: StartHooks,
+  hooks: CommandHooks,
 ): void {
   const withProgress = (title: string, task: () => Promise<void>): Thenable<void> =>
     vscode.window.withProgress(
@@ -265,7 +328,7 @@ function registerCommands(
     await withProgress('Taking baseline…', async () => {
       await tracker.start();
       await hooks.afterStart();
-    }).then(undefined, reportError);
+    }).then(undefined, hooks.onStartFailed);
   });
 
   register('fileFirstLook.stopTracking', async () => {
@@ -275,7 +338,7 @@ function registerCommands(
   });
 
   register('fileFirstLook.refresh', async () => {
-    await withProgress('Refreshing…', () => tracker.reconcile()).then(undefined, reportError);
+    await withProgress('Refreshing…', hooks.refresh).then(undefined, reportError);
   });
 
   register(OPEN_COMMAND, async (rel: RelPath) => {

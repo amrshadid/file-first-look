@@ -10,6 +10,9 @@ All notable changes to this project are documented here. The format follows
 
 - Repositories inside the folder (a submodule, a nested clone, a worktree) no longer show up as rows that can never clear.
 - A new file inside a submodule no longer makes the `.gitignore` check fail for every file created at the same moment.
+- Files added while VS Code was closed are no longer hidden when the folder opens before it is trusted again, or while git is unavailable. The catch-up now waits until `.gitignore` can be applied.
+- Renaming a file onto an excluded path inside VS Code no longer leaves a row that can never clear.
+- A failed **Start Tracking** now shows an error with a link to the log, and no longer leaves the file watcher running.
 
 ## [0.1.0] - 2026-11-15
 
