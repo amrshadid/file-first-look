@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+
+- A `●` badge on unopened files in the Explorer and on editor tabs, so you can see what you haven't looked at without opening the view. Turn it off with `fileFirstLook.explorerBadges`.
+
 ### Fixed
 
 - Repositories inside the folder (a submodule, a nested clone, a worktree) no longer show up as rows that can never clear.
