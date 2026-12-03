@@ -1,3 +1,5 @@
+<p align="center"><img src="media/icon.png" width="128" alt="File First Look icon"></p>
+
 # File First Look
 
 **Every new file deserves a first look.**
