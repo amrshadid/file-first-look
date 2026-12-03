@@ -39,7 +39,7 @@ We cite only sources we have read. Where a finding is limited, we say so.
 ## Existing tools
 
 We surveyed the VS Code Marketplace, Open VSX, JetBrains and Neovim plugins, and the
-review features of AI editors in November 2026. We read the documentation of each tool;
+review features of AI editors in November 2026, and rechecked in December 2026. We read the documentation of each tool;
 we did not install them.
 
 The common pattern is **change review with an explicit action**:

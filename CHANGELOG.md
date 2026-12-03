@@ -6,6 +6,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-04
+
+First stable release, published to the VS Code Marketplace.
+
 ### Added
 
 - A `●` badge on unopened files in the Explorer and on editor tabs, so you can see what you haven't looked at without opening the view. Turn it off with `fileFirstLook.explorerBadges`.
@@ -44,5 +48,6 @@ First pilot pre-release.
 - Deletes are batched and never touch the baseline, so large delete bursts stay fast in big repositories.
 - State is saved to crash-safe files, and the baseline is written only when it changes.
 
-[Unreleased]: https://github.com/amrshadid/file-first-look/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/amrshadid/file-first-look/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/amrshadid/file-first-look/compare/v0.1.0...v1.0.0
 [0.1.0]: https://github.com/amrshadid/file-first-look/releases/tag/v0.1.0
