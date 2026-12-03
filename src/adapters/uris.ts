@@ -21,7 +21,7 @@ export function canonicalPath(rel: RelPath, platform: NodeJS.Platform = process.
  * files elsewhere on disk…).
  */
 export function relPathOf(
-  folder: Pick<vscode.WorkspaceFolder, 'uri'>,
+  folder: { readonly uri: Pick<vscode.Uri, 'fsPath'> },
   uri: Pick<vscode.Uri, 'scheme' | 'fsPath'> | undefined,
   pathApi: Pick<typeof path, 'relative' | 'isAbsolute' | 'sep'> = path,
 ): RelPath | undefined {
