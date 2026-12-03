@@ -5,6 +5,9 @@ import * as path from 'node:path';
 import type { RelPath } from '../core';
 import { canonicalPath } from './uris';
 
+/** The file mode git records for a submodule (a commit of another repository). */
+const GITLINK_MODE = '160000';
+
 /** Generous cap: `ls-files -z` on a 500k-file repository is ~30 MB. */
 const MAX_BUFFER = 256 * 1024 * 1024;
 
@@ -50,32 +53,46 @@ export class GitIgnore {
    * everything), excluding tracked files that were deleted from disk.
    * Paths are relative to the workspace folder, because git prints paths
    * relative to the working directory.
+   *
+   * Repositories inside the folder are left out. Git prints a submodule (or
+   * any committed inner repository) as one gitlink path, and an untracked inner
+   * repository or linked worktree as `dir/`. Neither is a file you can open, so
+   * a row for it would never clear. Their files belong to the other repository.
    */
   async listFiles(subdir?: RelPath): Promise<RelPath[]> {
     const pathspec = subdir === undefined ? [] : ['--', subdir];
-    const [all, deleted] = await Promise.all([
-      run(this.git, this.cwd, [
-        'ls-files',
-        '-z',
-        '--cached',
-        '--others',
-        '--exclude-standard',
-        ...pathspec,
-      ]),
+    const [cached, others, deleted] = await Promise.all([
+      // `--stage` adds the file mode, which is how gitlinks are recognised.
+      run(this.git, this.cwd, ['ls-files', '-z', '--stage', ...pathspec]),
+      run(this.git, this.cwd, ['ls-files', '-z', '--others', '--exclude-standard', ...pathspec]),
       run(this.git, this.cwd, ['ls-files', '-z', '--deleted', ...pathspec]),
     ]);
     const gone = new Set(splitNul(deleted).map((path) => canonicalPath(path)));
-    // `--cached` lists a path once per merge stage during conflicts; dedupe.
-    const listed = new Set(splitNul(all).map((path) => canonicalPath(path)));
+    const tracked = splitNul(cached).flatMap((entry) => {
+      // Each entry is `<mode> <object> <stage>\t<path>`.
+      const tab = entry.indexOf('\t');
+      return tab === -1 || entry.startsWith(`${GITLINK_MODE} `) ? [] : [entry.slice(tab + 1)];
+    });
+    const untracked = splitNul(others).filter((path) => !path.endsWith('/'));
+    // A path is listed once per merge stage during conflicts; dedupe.
+    const listed = new Set([...tracked, ...untracked].map((path) => canonicalPath(path)));
     return [...listed].filter((path) => !gone.has(path));
   }
 
   /**
-   * Returns the subset of `paths` that git does *not* ignore. One process per batch.
-   * Throws if git fails (e.g. a path inside a submodule). Callers should fail
-   * open and keep the paths rather than lose them.
+   * Returns the subset of `paths` that git does *not* ignore and that belong
+   * to this repository. One git process per batch.
+   *
+   * Paths inside an inner repository (submodule, nested clone, linked
+   * worktree) are dropped first, for the same reason {@link listFiles} leaves
+   * them out. It also matters for correctness: `check-ignore` fails the whole
+   * batch with exit code 128 when one path is inside a submodule.
+   *
+   * Throws if git fails anyway. Callers should fail open and keep the paths
+   * rather than lose them.
    */
-  async withoutIgnored(paths: readonly RelPath[]): Promise<RelPath[]> {
+  async withoutIgnored(candidates: readonly RelPath[]): Promise<RelPath[]> {
+    const paths = await this.outsideInnerRepos(candidates);
     if (paths.length === 0) {
       return [];
     }
@@ -90,12 +107,53 @@ export class GitIgnore {
     } catch (error) {
       // Exit code 1 means "none of these are ignored", which is not a failure.
       if (isExitCode(error, 1)) {
-        return [...paths];
+        return paths;
       }
       throw error;
     }
     const ignored = new Set(splitNul(ignoredOut).map((path) => canonicalPath(path)));
     return paths.filter((path) => !ignored.has(path));
+  }
+
+  /**
+   * Keeps the paths that have no `.git` (folder or file) in any parent folder
+   * below the workspace folder. A `.git` file marks a submodule or linked
+   * worktree. Each folder is checked once per call.
+   */
+  private async outsideInnerRepos(paths: readonly RelPath[]): Promise<RelPath[]> {
+    const checked = new Map<string, Promise<boolean>>();
+    const isRepoRoot = (dir: string): Promise<boolean> => {
+      let result = checked.get(dir);
+      if (result === undefined) {
+        result = exists(path.join(this.cwd, dir, '.git'));
+        checked.set(dir, result);
+      }
+      return result;
+    };
+    const keep = await Promise.all(
+      paths.map(async (rel) => {
+        const segments = rel.split('/');
+        if (segments.at(-1) === '.git') {
+          return false; // The marker file of a submodule or worktree itself.
+        }
+        for (let i = 1; i < segments.length; i++) {
+          if (await isRepoRoot(segments.slice(0, i).join('/'))) {
+            return false;
+          }
+        }
+        return true;
+      }),
+    );
+    return paths.filter((_, i) => keep[i]);
+  }
+}
+
+async function exists(file: string): Promise<boolean> {
+  try {
+    await access(file);
+    return true;
+  } catch {
+    return false;
   }
 }
 

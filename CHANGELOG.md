@@ -6,6 +6,11 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+
+- Repositories inside the folder (a submodule, a nested clone, a worktree) no longer show up as rows that can never clear.
+- A new file inside a submodule no longer makes the `.gitignore` check fail for every file created at the same moment.
+
 ## [0.1.0] - 2026-11-15
 
 First pilot pre-release.

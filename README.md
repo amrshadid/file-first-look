@@ -99,7 +99,8 @@ These are deliberate scope choices for the first release:
 - Files moved outside VS Code look like new files. Renames inside VS Code keep their status.
   On macOS and Windows, a case-only rename outside VS Code (`readme.md` → `README.md`) is listed as new.
 - An agent working in a separate worktree is invisible until its files land in your folder.
-- Files inside git submodules are not tracked.
+- Files inside another repository within your folder are not tracked: a git submodule, a nested
+  clone, or a worktree placed inside the folder. They belong to that repository.
 - Use one VS Code window per folder. Two windows on the same folder keep separate, competing state.
 - In an untrusted workspace, `.gitignore` is not applied until you trust the folder, because git isn't run there.
 
