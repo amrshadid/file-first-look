@@ -1,5 +1,3 @@
-<p align="center"><img src="media/icon.png" width="128" alt="File First Look icon"></p>
-
 # File First Look
 
 **Every new file deserves a first look.**
@@ -9,6 +7,8 @@ you haven't opened yet. It's built for working with coding agents: when they add
 dozens of files in minutes, you still know which ones no human has looked at.
 
 > Agents create 40 files. You open 12. File First Look shows you the other 28.
+
+![The Unopened Files view in the Explorer lists four new files an agent wrote. Each has a ● badge in the file tree. The file that was opened, notes.ts, has no badge.](media/screenshot.png)
 
 ## Why
 
