@@ -88,12 +88,12 @@ The extension is built to stay out of the way in large repositories:
 
 - One scan when you start tracking. With git it's `git ls-files`, so ignored folders are never walked.
 - No work while tracking is off. While on, it watches only for created and deleted files, never content changes.
-- Bursts are batched: hundreds of agent-created files means one git check, and `rm -rf dist` means one update.
-- Tested against a 100k-file baseline: a 10k-file delete burst is handled in milliseconds.
+- Bursts are batched: files created within the same 100 ms share one git check, and `rm -rf dist` means one update.
+- In unit tests with a 100k-file baseline, the state update for a 10k-file delete burst takes milliseconds.
 
 ## Limitations
 
-These are deliberate scope choices for the first release:
+These are deliberate scope choices for now:
 
 - A single local workspace folder. Multi-root and remote workspaces aren't supported yet.
 - Tracking starts when you start it. It can't know which existing files you read before.
@@ -109,9 +109,9 @@ These are deliberate scope choices for the first release:
 ## How it compares
 
 We looked for existing tools before building this ([details](docs/why.md#existing-tools)).
-Many good extensions track _changes_ for review, with explicit checkboxes, Accept/Keep
-buttons, or hooks tied to one agent. As of November 2026 we found none that combines all
-of these:
+Many good extensions and editors track _changes_ for review, with explicit checkboxes,
+"viewed" toggles, Accept/Keep buttons, or hooks tied to one agent. As of December 2026 we
+found none that combines all of these:
 
 - automatic discovery of new files since a baseline
 - clearing on first open, with no explicit action
